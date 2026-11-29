@@ -164,7 +164,7 @@ function StatCell({
   );
 }
 
-function StatsPanel({ stats }: { stats: OrderStats }) {
+function StatsPanel({ stats, title }: { stats: OrderStats; title: string }) {
   const [expanded, setExpanded] = useState(false);
 
   const rows: { label: string; count: number; color: string; bg: string }[] = [
@@ -182,7 +182,7 @@ function StatsPanel({ stats }: { stats: OrderStats }) {
       >
         <View className="flex-row items-center gap-2">
           <Ionicons name="stats-chart" size={17} color="#EA580C" />
-          <Text className="text-sm font-sans-extrabold text-stone-900">Today&apos;s summary</Text>
+          <Text className="text-sm font-sans-extrabold text-stone-900">{title}</Text>
         </View>
         <View className="flex-row items-center gap-1">
           <Text className="text-[10px] font-sans-semibold text-stone-400">
@@ -251,6 +251,17 @@ function StatsPanel({ stats }: { stats: OrderStats }) {
 }
 
 const CHART_DAYS = 14;
+
+const DATE_FILTER_DAYS = 14;
+
+function formatDateLabel(date: string): string {
+  const [, month, day] = date.split("-");
+  const months = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  ];
+  return `${Number(day)} ${months[Number(month) - 1] ?? month}`;
+}
 
 function recentDates(count: number): string[] {
   const now = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
@@ -570,6 +581,7 @@ function AnalyticsSheet({
   onClose,
   analytics,
   stats,
+  statsTitle,
   loading,
   error,
 }: {
@@ -577,6 +589,7 @@ function AnalyticsSheet({
   onClose: () => void;
   analytics: OrderAnalytics | null;
   stats: OrderStats;
+  statsTitle: string;
   loading: boolean;
   error: string | null;
 }) {
@@ -598,12 +611,12 @@ function AnalyticsSheet({
           Sales analytics
         </Text>
         <Text className="text-[11px] text-stone-400 font-sans-medium mb-3">
-          Today&apos;s activity and all-time performance
+          Selected day&apos;s activity and all-time performance
         </Text>
 
         <View className="bg-stone-50 rounded-2xl py-2 mb-4">
           <Text className="text-[10px] text-stone-400 font-sans-bold uppercase tracking-wide text-center mb-1">
-            Today
+            {statsTitle}
           </Text>
           <View className="flex-row">
             <StatCell label="Orders" value={String(stats.total)} icon="receipt-outline" color="#EA580C" />
@@ -848,6 +861,7 @@ export default function OrdersScreen() {
   const [analytics, setAnalytics] = useState<OrderAnalytics | null>(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState(() => recentDates(1)[0]);
 
   const [secondsLeft, setSecondsLeft] = useState(REFRESH_SECONDS);
   const secondsRef = useRef(REFRESH_SECONDS);
@@ -861,6 +875,10 @@ export default function OrdersScreen() {
 
   const hasAccess = unlocked && staffKey.length > 0;
   const refreshCountdown = `00:${String(secondsLeft).padStart(2, "0")}`;
+  const todayDate = recentDates(1)[0];
+  const isToday = selectedDate === todayDate;
+  const dateLabel = isToday ? "Today" : formatDateLabel(selectedDate);
+  const summaryTitle = isToday ? "Today's summary" : `${dateLabel} summary`;
 
   const stopAlert = useCallback(async () => {
     if (alertTimerRef.current) {
@@ -934,11 +952,13 @@ export default function OrdersScreen() {
       refreshingRef.current = true;
       if (!silent) setLoading(true);
       try {
-        const data = await getTodaysOrders(staffKey);
-        const previous = knownIdsRef.current;
-        knownIdsRef.current = new Set(data.orders.map((order) => order._id));
+        const data = await getTodaysOrders(staffKey, selectedDate);
+        const previous = isToday ? knownIdsRef.current : null;
+        knownIdsRef.current = isToday
+          ? new Set(data.orders.map((order) => order._id))
+          : null;
 
-        const newIds = previous
+        const newIds = isToday && previous
           ? data.orders
               .filter(
                 (order) =>
@@ -962,7 +982,7 @@ export default function OrdersScreen() {
         setSecondsLeft(REFRESH_SECONDS);
       }
     },
-    [handleLoadError, staffKey, startAlert]
+    [handleLoadError, isToday, selectedDate, staffKey, startAlert]
   );
 
   useEffect(() => {
@@ -1069,6 +1089,7 @@ export default function OrdersScreen() {
     knownIdsRef.current = null;
     setAnalyticsVisible(false);
     setUnlockError(null);
+    setSelectedDate(recentDates(1)[0]);
     void stopAlert();
     setUnlocked(false);
   };
@@ -1131,31 +1152,45 @@ export default function OrdersScreen() {
           )}
         </View>
       </SafeAreaView>
-      {hasAccess && restaurants.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}
-          className="bg-white/70 border-b border-stone-200"
-        >
-          {restaurants.map((restaurant) => (
-            <Pressable
-              key={restaurant.id}
-              onPress={() =>
-                router.push(
-                  `/orders/${restaurant.slug}` as unknown as Parameters<
-                    typeof router.push
-                  >[0]
-                )
-              }
-              className="mr-2 rounded-full bg-stone-100 px-3 py-1.5 active:opacity-80"
-            >
-              <Text className="text-[11px] font-sans-bold text-stone-600">
-                {restaurant.name} kitchen →
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+      {hasAccess ? (
+        <View className="bg-white/70 border-b border-stone-200">
+          <View className="px-4 pt-2 flex-row items-center gap-1.5">
+            <Ionicons name="calendar-outline" size={13} color="#A8A29E" />
+            <Text className="text-[10px] font-sans-bold uppercase tracking-wide text-stone-400">
+              Filter by date
+            </Text>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}
+          >
+            {recentDates(DATE_FILTER_DAYS).map((date) => {
+              const active = date === selectedDate;
+              const label = date === todayDate ? "Today" : formatDateLabel(date);
+              return (
+                <Pressable
+                  key={date}
+                  onPress={() => {
+                    setSelectedDate(date);
+                    setSelectedOrderId(null);
+                  }}
+                  className={`mr-2 rounded-full px-3 py-1.5 active:opacity-80 ${
+                    active ? "bg-orange-600" : "bg-stone-100"
+                  }`}
+                >
+                  <Text
+                    className={`text-[11px] font-sans-bold ${
+                      active ? "text-white" : "text-stone-600"
+                    }`}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
       ) : null}
 
       {!hasAccess ? (
@@ -1247,14 +1282,16 @@ export default function OrdersScreen() {
 
           <View className="flex-row items-center justify-between px-4 pt-3 pb-2">
             <Text className="text-sm text-stone-500 font-sans-semibold">
-              {loading ? "Loading orders…" : `${visibleOrders.length} orders`}
+              {loading ? "Loading orders…" : `${dateLabel} · ${visibleOrders.length} orders`}
             </Text>
-            <View className="flex-row items-center gap-1.5">
-              <Ionicons name="time-outline" size={13} color="#A8A29E" />
-              <Text className="text-[11px] text-stone-400 font-sans-medium">
-                Refresh in {refreshCountdown}
-              </Text>
-            </View>
+            {isToday ? (
+              <View className="flex-row items-center gap-1.5">
+                <Ionicons name="time-outline" size={13} color="#A8A29E" />
+                <Text className="text-[11px] text-stone-400 font-sans-medium">
+                  Refresh in {refreshCountdown}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           {loadError ? (
@@ -1264,7 +1301,7 @@ export default function OrdersScreen() {
             </View>
           ) : null}
 
-          <StatsPanel stats={stats} />
+          <StatsPanel stats={stats} title={summaryTitle} />
 
           <View className="flex-row mx-4 mb-2 mt-3 bg-white rounded-2xl p-1 border border-stone-200">
             {TABS.map((tab) => {
@@ -1464,6 +1501,7 @@ export default function OrdersScreen() {
         onClose={() => setAnalyticsVisible(false)}
         analytics={analytics}
         stats={stats}
+        statsTitle={isToday ? "Today" : dateLabel}
         loading={analyticsLoading}
         error={analyticsError}
       />

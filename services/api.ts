@@ -422,9 +422,11 @@ export const checkDuplicateOrder = async (
 };
 
 export const getTodaysOrders = async (
-  staffKey: string
+  staffKey: string,
+  date?: string
 ): Promise<AdminOrdersResponse> => {
-  const res = await apiFetch("/orders", {
+  const path = date ? `/orders?date=${encodeURIComponent(date)}` : "/orders";
+  const res = await apiFetch(path, {
     cache: "no-store",
     headers: { "x-staff-key": staffKey },
   });
