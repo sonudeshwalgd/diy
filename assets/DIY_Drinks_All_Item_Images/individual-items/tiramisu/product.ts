@@ -3,7 +3,7 @@ import type { Subcategory } from "../../../../data/products";
 const tiramisu: Subcategory = {
   id: "tiramisu",
   name: "Tiramisu",
-  price: 255,
+  price: 149,
   image: require("./tiramisu.jpeg"),
 };
 
