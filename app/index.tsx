@@ -284,7 +284,7 @@ function CODStrip({
             <Text className="text-[14px] font-sans-bold text-emerald-900">
               {insideRestaurant
                 ? `Cash on Delivery · No delivery fee${sourceLabel ? ` · ${sourceLabel}` : ""}`
-                : "Cash on Delivery & ₹0 delivery fee above ₹149 in Graphic Era"}
+                : "Cash on Delivery & ₹0 delivery fee above ₹179 in Graphic Era"}
             </Text>
             <Text className="text-[11px] text-emerald-700 mt-0.5 font-sans-medium">
               {insideRestaurant
@@ -304,6 +304,29 @@ function CODStrip({
           </View>
         </View>
       </LinearGradient>
+    </Animated.View>
+  );
+}
+
+function CollectFromCounterStrip() {
+  return (
+    <Animated.View
+      entering={FadeInDown.duration(450).delay(220)}
+      className="mx-4 mt-4 rounded-3xl overflow-hidden border border-amber-200 bg-amber-50"
+    >
+      <View className="px-4 py-3.5 flex-row items-center gap-3">
+        <View className="w-11 h-11 rounded-2xl bg-amber-600 items-center justify-center">
+          <Ionicons name="storefront-outline" size={22} color="white" />
+        </View>
+        <View className="flex-1">
+          <Text className="text-[14px] font-sans-bold text-amber-900">
+            Delivery is paused right now
+          </Text>
+          <Text className="text-[11px] text-amber-800 mt-0.5 font-sans-medium">
+            Please collect your order from the counter.
+          </Text>
+        </View>
+      </View>
     </Animated.View>
   );
 }
@@ -725,7 +748,7 @@ function Footer({
             <Text className="text-emerald-300 text-xs font-sans-semibold flex-1">
               {insideRestaurant
                 ? `Cash on Delivery · No delivery fee${sourceLabel ? ` · ${sourceLabel}` : ""}`
-                : "Cash on Delivery & ₹0 delivery fee above ₹149 in Graphic Era"}
+                : "Cash on Delivery & ₹0 delivery fee above ₹179 in Graphic Era"}
             </Text>
           </View>
 
@@ -802,7 +825,7 @@ export default function HomeScreen() {
   const sourceLabel = orderSource.sourceLabel;
   const { itemCount } = useCart();
   const { activeOrders } = useActiveOrders();
-  const { categories, combos } = useMenu();
+  const { categories, combos, deliveryEnabled } = useMenu();
   const menuItems = useMemo(() => buildMenuItems(categories), [categories]);
   const { isItemDisabled, isItemHidden, isComboHidden } =
     useDisabledItems("");
@@ -1205,7 +1228,11 @@ export default function HomeScreen() {
               <BannerCarousel onComboPress={handleComboPress} />
             </Animated.View>
 
-            <CODStrip insideRestaurant={insideRestaurant} sourceLabel={sourceLabel} />
+            {deliveryEnabled || insideRestaurant ? (
+              <CODStrip insideRestaurant={insideRestaurant} sourceLabel={sourceLabel} />
+            ) : (
+              <CollectFromCounterStrip />
+            )}
 
             <View className="px-4 mt-6 mb-2 flex-row items-center justify-between gap-3">
               <View className="flex-row items-center gap-2.5 flex-1">

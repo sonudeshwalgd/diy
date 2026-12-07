@@ -53,6 +53,7 @@ interface DisabledItemsContextType {
   syncNow: (restaurantId?: string) => Promise<void>;
   unlock: (staffKey: string, restaurantId: string) => Promise<boolean>;
   lock: (restaurantId?: string) => Promise<void>;
+  getStaffKey: (restaurantId?: string) => string | null;
   isUnlocked: (restaurantId?: string) => boolean;
   isVerifying: (restaurantId?: string) => boolean;
   getStatus: (restaurantId?: string) => SyncStatus;
@@ -544,6 +545,10 @@ export function DisabledItemsProvider({ children }: { children: ReactNode }) {
         }
       },
       lock,
+      getStaffKey: (restaurantId) =>
+        restaurantId
+          ? staffKeysRef.current[restaurantId] ?? null
+          : Object.values(staffKeysRef.current)[0] ?? null,
       isUnlocked: (restaurantId) =>
         restaurantId
           ? Boolean(unlockedBy[restaurantId])
@@ -641,6 +646,7 @@ export function useDisabledItems(restaurantId = "diy-main") {
       unlock: (staffKey: string) =>
         context.unlock(staffKey, restaurantId || "diy-main"),
       lock: lockForScope,
+      getStaffKey: () => context.getStaffKey(restaurantId || "diy-main"),
       unlocked: context.isUnlocked(restaurantId || undefined),
       verifying: context.isVerifying(restaurantId || undefined),
       loading:

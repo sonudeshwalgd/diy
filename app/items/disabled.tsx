@@ -13,6 +13,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useMenu } from "../../context/MenuContext";
 import { useDisabledItems } from "../../context/DisabledItemsContext";
+import { setDeliveryEnabled } from "../../services/api";
 
 interface StaffRow {
   id: string;
@@ -36,7 +37,13 @@ export function DisabledItemsScreenView({
   restaurantId?: string;
 }) {
   const router = useRouter();
-  const { categories, combos, restaurants } = useMenu();
+  const {
+    categories,
+    combos,
+    restaurants,
+    deliveryEnabled,
+    refresh: refreshMenu,
+  } = useMenu();
   const {
     disabledCount,
     hiddenCount,
@@ -50,6 +57,7 @@ export function DisabledItemsScreenView({
     setItemsHidden,
     unlock,
     lock,
+    getStaffKey,
     unlocked,
     verifying,
     loading,
@@ -84,6 +92,29 @@ export function DisabledItemsScreenView({
   const [staffKey, setStaffKey] = useState("");
   const [unlockError, setUnlockError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [deliverySaving, setDeliverySaving] = useState(false);
+  const [deliveryError, setDeliveryError] = useState<string | null>(null);
+
+  const handleDeliveryChange = async (enabled: boolean) => {
+    if (deliverySaving || deliveryEnabled === enabled) return;
+    setDeliverySaving(true);
+    setDeliveryError(null);
+    try {
+      const key = staffKey.trim() || getStaffKey() || "";
+      await setDeliveryEnabled(
+        enabled,
+        key,
+        restaurant?.slug ?? restaurantId
+      );
+      await refreshMenu();
+    } catch (err) {
+      setDeliveryError(
+        err instanceof Error ? err.message : "Could not update delivery setting"
+      );
+    } finally {
+      setDeliverySaving(false);
+    }
+  };
 
   const groups = useMemo<StaffGroup[]>(() => {
     const search = query.trim().toLowerCase();
@@ -375,6 +406,81 @@ export function DisabledItemsScreenView({
               </Text>
             </View>
           </View>
+
+          <Text className="text-[10px] uppercase tracking-wider text-stone-400 font-sans-bold mb-2 ml-1">
+            Delivery
+          </Text>
+          <View className="flex-row gap-3 mb-2">
+            <Pressable
+              onPress={() => void handleDeliveryChange(true)}
+              disabled={deliverySaving || deliveryEnabled}
+              className={`flex-1 rounded-2xl px-3.5 py-3 border active:opacity-80 flex-row items-center ${
+                deliveryEnabled
+                  ? "bg-emerald-600 border-emerald-600"
+                  : "bg-white border-stone-200"
+              } ${deliverySaving ? "opacity-50" : ""}`}
+            >
+              <Ionicons
+                name="bicycle-outline"
+                size={19}
+                color={deliveryEnabled ? "#FFFFFF" : "#059669"}
+              />
+              <View className="flex-1 ml-2">
+                <Text
+                  className={`text-xs font-sans-extrabold ${
+                    deliveryEnabled ? "text-white" : "text-stone-900"
+                  }`}
+                >
+                  Delivery ON
+                </Text>
+                <Text
+                  className={`text-[10px] font-sans-medium mt-0.5 ${
+                    deliveryEnabled ? "text-emerald-50" : "text-stone-500"
+                  }`}
+                >
+                  Accept delivery orders
+                </Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              onPress={() => void handleDeliveryChange(false)}
+              disabled={deliverySaving || !deliveryEnabled}
+              className={`flex-1 rounded-2xl px-3.5 py-3 border active:opacity-80 flex-row items-center ${
+                !deliveryEnabled
+                  ? "bg-red-600 border-red-600"
+                  : "bg-white border-stone-200"
+              } ${deliverySaving ? "opacity-50" : ""}`}
+            >
+              <Ionicons
+                name="storefront-outline"
+                size={19}
+                color={!deliveryEnabled ? "#FFFFFF" : "#DC2626"}
+              />
+              <View className="flex-1 ml-2">
+                <Text
+                  className={`text-xs font-sans-extrabold ${
+                    !deliveryEnabled ? "text-white" : "text-stone-900"
+                  }`}
+                >
+                  Delivery OFF
+                </Text>
+                <Text
+                  className={`text-[10px] font-sans-medium mt-0.5 ${
+                    !deliveryEnabled ? "text-red-50" : "text-stone-500"
+                  }`}
+                >
+                  Show collect from counter note
+                </Text>
+              </View>
+            </Pressable>
+          </View>
+
+          {deliveryError ? (
+            <Text className="text-[11px] text-red-600 font-sans-semibold mb-3 ml-1">
+              {deliveryError}
+            </Text>
+          ) : null}
 
           <View className="flex-row gap-3 mb-3">
             <Pressable

@@ -712,7 +712,7 @@ export default function CartSheet({
                     <Text className="text-sm text-amber-700 font-sans-medium">
                       {insideRestaurant
                         ? `Cash on Delivery · No delivery fee${sourceLabel ? ` · ${sourceLabel}` : ""}`
-                        : "Cash on Delivery & ₹0 delivery fee above ₹149 in Graphic Era"}
+                        : "Cash on Delivery & ₹0 delivery fee above ₹179 in Graphic Era"}
                     </Text>
                   </View>
 

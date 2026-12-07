@@ -1,4 +1,4 @@
-export const FREE_DELIVERY_THRESHOLD = 149;
+export const FREE_DELIVERY_THRESHOLD = 179;
 export const DELIVERY_CHARGE = 20;
 
 export function getDeliveryCharge(subtotal: number): number {

@@ -11,6 +11,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import {
   ApiError,
+  cancelOrder,
   getOrderById,
   getOrderPayment,
   type AdminOrder,
@@ -44,6 +45,9 @@ export default function ActiveOrderDetailsSheet({
   const [error, setError] = useState<string | null>(null);
   const [payLoading, setPayLoading] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
   const requestRef = useRef(0);
 
   const loadOrder = useCallback(
@@ -94,6 +98,8 @@ export default function ActiveOrderDetailsSheet({
       setOrder(null);
       setPayment(null);
       setPayError(null);
+      setCancelError(null);
+      setConfirmingCancel(false);
       void loadOrder(orderId, true);
     });
     return () => {
@@ -144,9 +150,28 @@ export default function ActiveOrderDetailsSheet({
     }
   };
 
+  const handleCancel = async () => {
+    if (!orderId) return;
+    setCancelLoading(true);
+    setCancelError(null);
+    try {
+      await cancelOrder(orderId);
+      setConfirmingCancel(false);
+      await syncOrders(true);
+      onClose();
+    } catch (err: unknown) {
+      setCancelError(
+        err instanceof Error ? err.message : "Could not cancel order"
+      );
+    } finally {
+      setCancelLoading(false);
+    }
+  };
+
   const complete = isPaymentComplete(payment, order);
   const cancelled = order?.orderStatus?.toUpperCase() === "CANCELLED";
   const canPay = !!order && !complete && !cancelled;
+  const canCancel = order?.orderStatus?.toLowerCase() === "accepted";
 
   return (
     <Sheet visible={visible} onClose={onClose} sheetStyle={{ maxHeight: "88%" }}>
@@ -296,6 +321,60 @@ export default function ActiveOrderDetailsSheet({
                 <Text className="text-[10px] text-stone-400 font-sans-medium text-center mt-2">
                   Includes all unpaid active orders · amount fetched from server
                 </Text>
+              </View>
+            ) : null}
+
+            {canCancel ? (
+              <View className="mt-3">
+                {cancelError ? (
+                  <Text className="text-[11px] text-red-600 font-sans-medium mb-2">
+                    {cancelError}
+                  </Text>
+                ) : null}
+                {confirmingCancel ? (
+                  <View className="border border-red-200 bg-red-50 rounded-2xl p-3">
+                    <Text className="text-xs text-stone-700 font-sans-medium mb-2">
+                      Cancel this order? This cannot be undone.
+                    </Text>
+                    <View className="flex-row gap-2">
+                      <Pressable
+                        onPress={() => setConfirmingCancel(false)}
+                        disabled={cancelLoading}
+                        className="flex-1 items-center justify-center rounded-xl bg-white border border-stone-200 py-2.5 active:opacity-80"
+                      >
+                        <Text className="text-xs font-sans-bold text-stone-600">
+                          Keep order
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => void handleCancel()}
+                        disabled={cancelLoading}
+                        className="flex-1 items-center justify-center rounded-xl bg-red-600 py-2.5 active:opacity-80"
+                      >
+                        {cancelLoading ? (
+                          <ActivityIndicator size="small" color="white" />
+                        ) : (
+                          <Text className="text-xs font-sans-bold text-white">
+                            Yes, cancel
+                          </Text>
+                        )}
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : (
+                  <Pressable
+                    onPress={() => {
+                      setCancelError(null);
+                      setConfirmingCancel(true);
+                    }}
+                    className="w-full flex-row items-center justify-center gap-2 rounded-2xl border border-red-200 py-3 active:opacity-80"
+                  >
+                    <Ionicons name="close-circle-outline" size={18} color="#DC2626" />
+                    <Text className="text-sm font-sans-bold text-red-600">
+                      Cancel order
+                    </Text>
+                  </Pressable>
+                )}
               </View>
             ) : null}
           </>

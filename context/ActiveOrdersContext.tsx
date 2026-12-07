@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { AppState, type AppStateStatus } from "react-native";
+import { usePathname } from "expo-router";
 import {
   ApiError,
   getOrderById,
@@ -50,8 +51,14 @@ export function ActiveOrdersProvider({ children }: { children: ReactNode }) {
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const syncingRef = useRef(false);
   const lastStartRef = useRef(0);
+  const pathname = usePathname();
+  const isStaffRoute =
+    pathname === "/orders" ||
+    pathname.startsWith("/orders/") ||
+    pathname.startsWith("/items/disabled");
 
   const syncOrders = useCallback(async (force = false) => {
+    if (isStaffRoute) return;
     if (syncingRef.current || !isAppForeground()) return;
     const now = Date.now();
     if (!force && now - lastStartRef.current < SYNC_THROTTLE_MS) return;
@@ -137,7 +144,7 @@ export function ActiveOrdersProvider({ children }: { children: ReactNode }) {
       syncingRef.current = false;
       setIsSyncing(false);
     }
-  }, []);
+  }, [isStaffRoute]);
 
   const rememberOrderId = useCallback(
     async (orderId: string, order?: AdminOrder) => {

@@ -140,6 +140,31 @@ export interface AdminOrdersResponse {
   orders: AdminOrder[];
 }
 
+export interface RestaurantOrderItem {
+  name: string;
+  quantity: number;
+  price: number;
+}
+
+export interface RestaurantOrder {
+  _id: string;
+  orderId?: string;
+  createdAt: string;
+  orderStatus: string;
+  restaurantStatus: "accepted" | "preparing" | "ready";
+  items: RestaurantOrderItem[];
+}
+
+export interface RestaurantSalesSummary {
+  todaySales: number;
+  yesterdaySales: number;
+}
+
+export interface RestaurantOrdersResponse {
+  orders: RestaurantOrder[];
+  summary: RestaurantSalesSummary;
+}
+
 export interface AnalyticsDay {
   date: string;
   orders: number;
@@ -233,6 +258,7 @@ export interface MenuResponse {
   restaurants: RestaurantInfo[];
   categories: Record<string, unknown>[];
   combos: Record<string, unknown>[];
+  deliveryEnabled?: boolean;
 }
 
 export const getRestaurants = async (): Promise<RestaurantInfo[]> => {
@@ -329,6 +355,27 @@ export const saveHiddenItems = async (
     throw new Error(err.error || "Failed to save hidden items");
   }
   return res.json();
+};
+
+export const setDeliveryEnabled = async (
+  enabled: boolean,
+  staffKey: string,
+  slug: string
+): Promise<boolean> => {
+  const res = await apiFetch(
+    `/restaurants/${encodeURIComponent(slug)}/settings/delivery`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deliveryEnabled: enabled, staffKey }),
+    }
+  );
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error || "Failed to update delivery setting");
+  }
+  const data: { deliveryEnabled: boolean } = await res.json();
+  return data.deliveryEnabled;
 };
 
 export const getComingSoonVotes = async (): Promise<ComingSoonVotesResponse> => {
@@ -477,10 +524,28 @@ export const updateOrderStatus = async (
   return res.json();
 };
 
+export const cancelOrder = async (
+  orderId: string
+): Promise<{ order: AdminOrder }> => {
+  const res = await apiFetch(
+    `/orders/${encodeURIComponent(orderId)}/cancel`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    }
+  );
+  if (!res.ok) {
+    const err = await res.json();
+    throw new ApiError(err.error || "Failed to cancel order", res.status);
+  }
+  return res.json();
+};
+
 export const getRestaurantOrders = async (
   slug: string,
   staffKey: string
-): Promise<AdminOrdersResponse> => {
+): Promise<RestaurantOrdersResponse> => {
   const res = await apiFetch(
     `/restaurants/${encodeURIComponent(slug)}/orders`,
     {
@@ -500,7 +565,7 @@ export const updateRestaurantOrderStatus = async (
   orderId: string,
   staffKey: string,
   status: PreparationStatus
-): Promise<{ order: AdminOrder }> => {
+): Promise<{ order: RestaurantOrder }> => {
   const res = await apiFetch(
     `/restaurants/${encodeURIComponent(slug)}/orders/${encodeURIComponent(orderId)}/status`,
     {

@@ -26,6 +26,7 @@ interface MenuContextType {
   categories: Category[];
   combos: Combo[];
   combosCategory: Category;
+  deliveryEnabled: boolean;
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -157,6 +158,7 @@ export function MenuProvider({ children }: { children: ReactNode }) {
         categories: menu.categories,
         combos: menu.combos,
         combosCategory: menu.combosCategory,
+        deliveryEnabled: data.deliveryEnabled ?? true,
         loading,
         error,
         refresh: load,

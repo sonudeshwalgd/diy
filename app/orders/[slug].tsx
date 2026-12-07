@@ -15,7 +15,8 @@ import {
   getRestaurantOrders,
   updateRestaurantOrderStatus,
   verifyStaffKey,
-  type AdminOrder,
+  type RestaurantOrder,
+  type RestaurantSalesSummary,
   type PreparationStatus,
 } from "../../services/api";
 
@@ -44,7 +45,11 @@ export default function RestaurantOrdersScreen() {
   const [unlocked, setUnlocked] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [unlockError, setUnlockError] = useState<string | null>(null);
-  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [orders, setOrders] = useState<RestaurantOrder[]>([]);
+  const [summary, setSummary] = useState<RestaurantSalesSummary>({
+    todaySales: 0,
+    yesterdaySales: 0,
+  });
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -58,6 +63,9 @@ export default function RestaurantOrdersScreen() {
       try {
         const data = await getRestaurantOrders(restaurantSlug, key);
         setOrders(data.orders);
+        setSummary(
+          data.summary ?? { todaySales: 0, yesterdaySales: 0 }
+        );
         setLoadError(null);
       } catch (err) {
         setLoadError(
@@ -101,11 +109,12 @@ export default function RestaurantOrdersScreen() {
     setStaffKey("");
     setUnlocked(false);
     setOrders([]);
+    setSummary({ todaySales: 0, yesterdaySales: 0 });
     setLoadError(null);
     setUnlockError(null);
   };
 
-  const handleStatus = async (order: AdminOrder, status: PreparationStatus) => {
+  const handleStatus = async (order: RestaurantOrder, status: PreparationStatus) => {
     if (updatingId) return;
     setUpdatingId(order._id);
     setLoadError(null);
@@ -135,7 +144,7 @@ export default function RestaurantOrdersScreen() {
     () =>
       orders.filter((order) =>
         ["accepted", "preparing", "ready"].includes(
-          order.restaurantStatus ?? order.restaurantStatuses?.[0]?.status ?? "accepted"
+          order.restaurantStatus ?? "accepted"
         )
       ),
     [orders]
@@ -236,6 +245,24 @@ export default function RestaurantOrdersScreen() {
         </ScrollView>
       ) : (
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+          <View className="flex-row gap-3 mb-3">
+            <View className="flex-1 bg-white rounded-2xl px-4 py-3 border border-white">
+              <Text className="text-[10px] uppercase tracking-wider text-stone-400 font-sans-bold">
+                Today sales
+              </Text>
+              <Text className="text-xl font-sans-extrabold text-emerald-600 mt-0.5">
+                ₹{summary.todaySales.toLocaleString()}
+              </Text>
+            </View>
+            <View className="flex-1 bg-white rounded-2xl px-4 py-3 border border-white">
+              <Text className="text-[10px] uppercase tracking-wider text-stone-400 font-sans-bold">
+                Yesterday sales
+              </Text>
+              <Text className="text-xl font-sans-extrabold text-stone-700 mt-0.5">
+                ₹{summary.yesterdaySales.toLocaleString()}
+              </Text>
+            </View>
+          </View>
           {loadError ? (
             <View className="bg-red-50 border border-red-200 rounded-2xl px-3 py-2 mb-3">
               <Text className="text-xs text-red-600 font-sans-semibold">
@@ -255,13 +282,7 @@ export default function RestaurantOrdersScreen() {
             </View>
           ) : null}
           {activeOrders.map((order) => {
-            const restaurantStatus =
-              order.restaurantStatus ??
-              order.restaurantStatuses?.find(
-                (entry) =>
-                  entry.restaurantId === (restaurant?.id ?? restaurantSlug)
-              )?.status ??
-              "accepted";
+            const restaurantStatus = order.restaurantStatus ?? "accepted";
             return (
               <View
                 key={order._id}
@@ -284,28 +305,22 @@ export default function RestaurantOrdersScreen() {
                   {order.orderStatus}
                 </Text>
                 <View className="border-t border-stone-100 mt-2 pt-2">
-                  {order.items
-                    .filter(
-                      (item) =>
-                        (item.restaurantId ?? item.restaurant) ===
-                        (restaurant?.id ?? restaurantSlug)
-                    )
-                    .map((item, index) => (
-                      <View
-                        key={`${item.name}-${index}`}
-                        className="flex-row justify-between py-0.5"
+                  {order.items.map((item, index) => (
+                    <View
+                      key={`${item.name}-${index}`}
+                      className="flex-row justify-between py-0.5"
+                    >
+                      <Text
+                        className="text-xs text-stone-600 font-sans-medium flex-1"
+                        numberOfLines={1}
                       >
-                        <Text
-                          className="text-xs text-stone-600 font-sans-medium flex-1"
-                          numberOfLines={1}
-                        >
-                          {item.name} × {item.quantity}
-                        </Text>
-                        <Text className="text-xs text-stone-800 font-sans-semibold">
-                          ₹{item.price * item.quantity}
-                        </Text>
-                      </View>
-                    ))}
+                        {item.name} × {item.quantity}
+                      </Text>
+                      <Text className="text-xs text-stone-800 font-sans-semibold">
+                        ₹{item.price * item.quantity}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
                 <View className="flex-row gap-2 mt-3 flex-wrap">
                   {ACTIONS.map((action) => {
