@@ -72,6 +72,7 @@ export default function RootLayout() {
                   <Stack.Screen name="feedback" options={{ title: "Feedback", headerShown: false }} />
                   <Stack.Screen name="items/disabled" options={{ headerShown: false }} />
                   <Stack.Screen name="items/disabled/[slug]" options={{ headerShown: false }} />
+                  <Stack.Screen name="items/disabled/diy_chineese" options={{ headerShown: false }} />
                   <Stack.Screen name="orders" options={{ headerShown: false }} />
                   <Stack.Screen name="orders/[slug]" options={{ headerShown: false }} />
                 </Stack>
