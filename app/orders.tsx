@@ -680,14 +680,27 @@ function AnalyticsSheet({
   );
 }
 
-function ItemRow({ item }: { item: BackendOrderItem }) {
+function ItemRow({
+  item,
+  restaurantLabel,
+}: {
+  item: BackendOrderItem;
+  restaurantLabel: (id?: string) => string;
+}) {
   return (
     <View className="flex-row items-start justify-between py-2 border-b border-stone-100">
       <View className="flex-1 pr-3">
         <Text className="text-xs text-stone-800 font-sans-semibold">{item.name}</Text>
-        <Text className="text-[10px] text-stone-400 font-sans-medium mt-0.5">
-          ₹{item.price} × {item.quantity}
-        </Text>
+        <View className="flex-row items-center gap-2 mt-0.5 flex-wrap">
+          <Text className="text-[10px] text-stone-400 font-sans-medium">
+            ₹{item.price} × {item.quantity}
+          </Text>
+          <View className="bg-stone-100 rounded-full px-2 py-0.5">
+            <Text className="text-[9px] font-sans-bold text-stone-600">
+              {restaurantLabel(item.restaurantId ?? item.restaurant)}
+            </Text>
+          </View>
+        </View>
       </View>
       <Text className="text-xs text-stone-900 font-sans-extrabold">
         ₹{item.price * item.quantity}
@@ -785,7 +798,11 @@ function OrderDetailSheet({
         </Text>
         <View className="border-t border-stone-200">
           {order.items.map((item, index) => (
-            <ItemRow key={`${item.name}-${index}`} item={item} />
+            <ItemRow
+              key={`${item.name}-${index}`}
+              item={item}
+              restaurantLabel={restaurantLabel}
+            />
           ))}
         </View>
 
@@ -1415,18 +1432,24 @@ export default function OrdersScreen() {
                             ...selectedOptions.map((option) => option.name),
                           ]
                         : [];
+                      const itemRestaurant = restaurantLabel(item.restaurantId ?? item.restaurant);
 
                       return (
                         <View
                           key={`${item.itemId ?? item.name}-${index}`}
-                          className="py-1 border-b border-stone-50 last:border-b-0"
+                          className="py-1.5 border-b border-stone-50 last:border-b-0"
                         >
-                          <View className="flex-row justify-between">
-                            <Text className="text-xs text-stone-700 font-sans-semibold flex-1 pr-3">
-                              {item.name} × {item.quantity}
-                              {" · "}
-                              {restaurantLabel(item.restaurantId ?? item.restaurant)}
-                            </Text>
+                          <View className="flex-row justify-between items-start">
+                            <View className="flex-1 pr-3">
+                              <Text className="text-xs text-stone-800 font-sans-semibold">
+                                {item.name} × {item.quantity}
+                              </Text>
+                              <View className="self-start mt-1 bg-stone-100 rounded-full px-2 py-0.5">
+                                <Text className="text-[9px] font-sans-bold text-stone-600">
+                                  {itemRestaurant}
+                                </Text>
+                              </View>
+                            </View>
                             <Text className="text-xs text-stone-800 font-sans-semibold">
                               ₹{item.price * item.quantity}
                             </Text>

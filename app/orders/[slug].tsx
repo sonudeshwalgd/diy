@@ -13,6 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMenu } from "../../context/MenuContext";
 import {
   getRestaurantOrders,
+  updateOrderStatus,
   updateRestaurantOrderStatus,
   verifyStaffKey,
   type RestaurantOrder,
@@ -26,9 +27,28 @@ const ACTIONS: { label: string; status: PreparationStatus }[] = [
   { label: "Ready", status: "ready" },
 ];
 
+type TabKey = "new" | "ready" | "delivered" | "cancelled";
+
+const TABS: { key: TabKey; label: string }[] = [
+  { key: "new", label: "New" },
+  { key: "ready", label: "Ready" },
+  { key: "delivered", label: "Delivered" },
+  { key: "cancelled", label: "Cancelled" },
+];
+
+function matchesTab(order: RestaurantOrder, tab: TabKey): boolean {
+  if (tab === "cancelled") return order.orderStatus === "cancelled";
+  if (tab === "delivered") return order.orderStatus === "delivered";
+  const prep = order.restaurantStatus ?? "accepted";
+  if (tab === "ready") return prep === "ready";
+  return prep === "accepted" || prep === "preparing";
+}
+
 const statusStyle = (status?: string) => {
   if (status === "ready") return "bg-emerald-50 text-emerald-700";
   if (status === "preparing") return "bg-amber-50 text-amber-700";
+  if (status === "delivered") return "bg-sky-50 text-sky-700";
+  if (status === "cancelled") return "bg-red-50 text-red-600";
   return "bg-orange-50 text-orange-700";
 };
 
@@ -53,6 +73,7 @@ export default function RestaurantOrdersScreen() {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<TabKey>("new");
   const refreshingRef = useRef(false);
 
   const fetchOrders = useCallback(
@@ -140,14 +161,27 @@ export default function RestaurantOrdersScreen() {
     }
   };
 
-  const activeOrders = useMemo(
-    () =>
-      orders.filter((order) =>
-        ["accepted", "preparing", "ready"].includes(
-          order.restaurantStatus ?? "accepted"
+  const handleCancel = async (order: RestaurantOrder) => {
+    if (updatingId) return;
+    setUpdatingId(order._id);
+    setLoadError(null);
+    try {
+      await updateOrderStatus(order.orderId ?? order._id, staffKey, "cancelled");
+      setOrders((current) =>
+        current.map((entry) =>
+          entry._id === order._id ? { ...entry, orderStatus: "cancelled" } : entry
         )
-      ),
-    [orders]
+      );
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Could not cancel order");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const visibleOrders = useMemo(
+    () => orders.filter((order) => matchesTab(order, activeTab)),
+    [orders, activeTab]
   );
 
   return (
@@ -263,6 +297,27 @@ export default function RestaurantOrdersScreen() {
               </Text>
             </View>
           </View>
+
+          <View className="flex-row mb-3 bg-white rounded-2xl p-1 border border-stone-200">
+            {TABS.map((tab) => {
+              const active = activeTab === tab.key;
+              const count = orders.filter((order) => matchesTab(order, tab.key)).length;
+              return (
+                <Pressable
+                  key={tab.key}
+                  onPress={() => setActiveTab(tab.key)}
+                  className={`flex-1 rounded-xl py-2 items-center ${active ? "bg-orange-600" : ""}`}
+                >
+                  <Text
+                    className={`text-[11px] font-sans-bold ${active ? "text-white" : "text-stone-500"}`}
+                  >
+                    {tab.label} ({count})
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
           {loadError ? (
             <View className="bg-red-50 border border-red-200 rounded-2xl px-3 py-2 mb-3">
               <Text className="text-xs text-red-600 font-sans-semibold">
@@ -273,16 +328,18 @@ export default function RestaurantOrdersScreen() {
           {loading ? (
             <ActivityIndicator color="#EA580C" className="my-6" />
           ) : null}
-          {activeOrders.length === 0 && !loading ? (
+          {visibleOrders.length === 0 && !loading ? (
             <View className="bg-white rounded-3xl p-6 items-center">
-              <Ionicons name="checkmark-circle-outline" size={34} color="#A8A29E" />
+              <Ionicons name="receipt-outline" size={34} color="#A8A29E" />
               <Text className="text-sm text-stone-500 font-sans-semibold mt-2">
-                No active orders for this kitchen
+                No orders in this tab
               </Text>
             </View>
           ) : null}
-          {activeOrders.map((order) => {
+          {visibleOrders.map((order) => {
             const restaurantStatus = order.restaurantStatus ?? "accepted";
+            const isCancelled = order.orderStatus === "cancelled";
+            const isDelivered = order.orderStatus === "delivered";
             return (
               <View
                 key={order._id}
@@ -292,12 +349,24 @@ export default function RestaurantOrdersScreen() {
                   <Text className="text-sm font-sans-extrabold text-stone-900">
                     {order.orderId || `#${order._id.slice(-6).toUpperCase()}`}
                   </Text>
-                  <View
-                    className={`rounded-full px-2.5 py-1 ${statusStyle(restaurantStatus)}`}
-                  >
-                    <Text className="text-[10px] font-sans-bold capitalize">
-                      {restaurantStatus}
-                    </Text>
+                  <View className="flex-row items-center gap-1.5">
+                    <View
+                      className={`rounded-full px-2.5 py-1 ${statusStyle(restaurantStatus)}`}
+                    >
+                      <Text className="text-[10px] font-sans-bold capitalize">
+                        {restaurantStatus}
+                      </Text>
+                    </View>
+                    {isDelivered ? (
+                      <View className={`rounded-full px-2.5 py-1 ${statusStyle("delivered")}`}>
+                        <Text className="text-[10px] font-sans-bold">delivered</Text>
+                      </View>
+                    ) : null}
+                    {isCancelled ? (
+                      <View className={`rounded-full px-2.5 py-1 ${statusStyle("cancelled")}`}>
+                        <Text className="text-[10px] font-sans-bold">cancelled</Text>
+                      </View>
+                    ) : null}
                   </View>
                 </View>
                 <Text className="text-[11px] text-stone-400 font-sans-medium mt-1">
@@ -322,27 +391,38 @@ export default function RestaurantOrdersScreen() {
                     </View>
                   ))}
                 </View>
-                <View className="flex-row gap-2 mt-3 flex-wrap">
-                  {ACTIONS.map((action) => {
-                    const isCurrent = restaurantStatus === action.status;
-                    return (
-                      <Pressable
-                        key={action.status}
-                        onPress={() => void handleStatus(order, action.status)}
-                        disabled={isCurrent || updatingId === order._id}
-                        className={`rounded-full border px-3 py-1.5 ${
-                          isCurrent || updatingId === order._id
-                            ? "opacity-40"
-                            : "active:opacity-80"
-                        } ${statusStyle(action.status)}`}
-                      >
-                        <Text className="text-[11px] font-sans-bold">
-                          {action.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                {!isCancelled && !isDelivered ? (
+                  <View className="flex-row gap-2 mt-3 flex-wrap">
+                    {ACTIONS.map((action) => {
+                      const isCurrent = restaurantStatus === action.status;
+                      return (
+                        <Pressable
+                          key={action.status}
+                          onPress={() => void handleStatus(order, action.status)}
+                          disabled={isCurrent || updatingId === order._id}
+                          className={`rounded-full border px-3 py-1.5 ${
+                            isCurrent || updatingId === order._id
+                              ? "opacity-40"
+                              : "active:opacity-80"
+                          } ${statusStyle(action.status)}`}
+                        >
+                          <Text className="text-[11px] font-sans-bold">
+                            {action.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                    <Pressable
+                      onPress={() => void handleCancel(order)}
+                      disabled={updatingId === order._id}
+                      className={`rounded-full border px-3 py-1.5 bg-red-50 border-red-100 ${
+                        updatingId === order._id ? "opacity-40" : "active:opacity-80"
+                      }`}
+                    >
+                      <Text className="text-[11px] font-sans-bold text-red-600">Cancel</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
               </View>
             );
           })}

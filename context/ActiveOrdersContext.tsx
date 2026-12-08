@@ -25,6 +25,17 @@ import {
 const INACTIVE_STATUSES = ["DELIVERED", "CANCELLED"];
 const SYNC_THROTTLE_MS = 1000;
 
+const isStaffPath = (pathname: string) => {
+  const path =
+    pathname ||
+    (typeof window !== "undefined" ? window.location.pathname : "");
+  return (
+    path === "/orders" ||
+    path.startsWith("/orders/") ||
+    path.startsWith("/items/disabled")
+  );
+};
+
 export function isActiveOrderStatus(status: string): boolean {
   return !INACTIVE_STATUSES.includes(status.toUpperCase());
 }
@@ -52,13 +63,15 @@ export function ActiveOrdersProvider({ children }: { children: ReactNode }) {
   const syncingRef = useRef(false);
   const lastStartRef = useRef(0);
   const pathname = usePathname();
-  const isStaffRoute =
-    pathname === "/orders" ||
-    pathname.startsWith("/orders/") ||
-    pathname.startsWith("/items/disabled");
 
   const syncOrders = useCallback(async (force = false) => {
-    if (isStaffRoute) return;
+    // Extra guard for web deep-links/refreshes where pathname may lag.
+    if (
+      isStaffPath(pathname) ||
+      (typeof window !== "undefined" && isStaffPath(window.location.pathname))
+    ) {
+      return;
+    }
     if (syncingRef.current || !isAppForeground()) return;
     const now = Date.now();
     if (!force && now - lastStartRef.current < SYNC_THROTTLE_MS) return;
@@ -144,7 +157,7 @@ export function ActiveOrdersProvider({ children }: { children: ReactNode }) {
       syncingRef.current = false;
       setIsSyncing(false);
     }
-  }, [isStaffRoute]);
+  }, [pathname]);
 
   const rememberOrderId = useCallback(
     async (orderId: string, order?: AdminOrder) => {
