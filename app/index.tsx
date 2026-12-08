@@ -57,6 +57,7 @@ import {
   useResponsiveLayout,
 } from "../utils/responsive";
 import { parseOrderSource } from "../utils/delivery";
+import { filterMainRestaurantOnly } from "../utils/restaurant";
 import { resolveCustomerMobile } from "../utils/orderId";
 import {
   endTimedActivity,
@@ -826,7 +827,12 @@ export default function HomeScreen() {
   const { itemCount } = useCart();
   const { activeOrders } = useActiveOrders();
   const { categories, combos, deliveryEnabled } = useMenu();
-  const menuItems = useMemo(() => buildMenuItems(categories), [categories]);
+  const menuItems = useMemo(() => {
+    const availableCategories = insideRestaurant
+      ? filterMainRestaurantOnly(categories)
+      : categories;
+    return buildMenuItems(availableCategories);
+  }, [categories, insideRestaurant]);
   const { isItemDisabled, isItemHidden, isComboHidden } =
     useDisabledItems("");
   const isCategoryHidden = useCallback(
@@ -923,10 +929,12 @@ export default function HomeScreen() {
     popularity,
   ]);
 
-  const visibleCombos = useMemo(
-    () => combos.filter((combo) => !isComboHidden(combo.id)),
-    [combos, isComboHidden]
-  );
+  const visibleCombos = useMemo(() => {
+    const availableCombos = insideRestaurant
+      ? filterMainRestaurantOnly(combos)
+      : combos;
+    return availableCombos.filter((combo) => !isComboHidden(combo.id));
+  }, [combos, isComboHidden, insideRestaurant]);
 
   const activeSort =
     MENU_SORT_OPTIONS.find((option) => option.id === menuSort) ??
@@ -1225,7 +1233,10 @@ export default function HomeScreen() {
               entering={FadeInDown.duration(450).delay(140)}
               style={{ marginTop: 12 }}
             >
-              <BannerCarousel onComboPress={handleComboPress} />
+              <BannerCarousel
+                onComboPress={handleComboPress}
+                insideRestaurant={insideRestaurant}
+              />
             </Animated.View>
 
             {deliveryEnabled || insideRestaurant ? (

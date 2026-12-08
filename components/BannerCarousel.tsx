@@ -23,6 +23,7 @@ import {
 } from "../utils/responsive";
 import { useMenu } from "../context/MenuContext";
 import { useDisabledItems } from "../context/DisabledItemsContext";
+import { filterMainRestaurantOnly } from "../utils/restaurant";
 
 const BANNER_MAX_WIDTH = 560;
 const BANNER_HEIGHT = 190;
@@ -39,18 +40,21 @@ const BANNER_COLORS = [
 
 interface Props {
   onComboPress?: (combo: Combo) => void;
+  insideRestaurant?: boolean;
 }
 
-export default function BannerCarousel({ onComboPress }: Props) {
+export default function BannerCarousel({ onComboPress, insideRestaurant }: Props) {
   const scrollRef = useRef<ScrollView>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const { combos } = useMenu();
   const { getComboAvailability, isComboHidden } = useDisabledItems("");
   const { width } = useWindowDimensions();
-  const visibleCombos = useMemo(
-    () => combos.filter((combo) => !isComboHidden(combo.id)),
-    [combos, isComboHidden]
-  );
+  const visibleCombos = useMemo(() => {
+    const availableCombos = insideRestaurant
+      ? filterMainRestaurantOnly(combos)
+      : combos;
+    return availableCombos.filter((combo) => !isComboHidden(combo.id));
+  }, [combos, insideRestaurant, isComboHidden]);
   const bannerWidth = Math.min(
     Math.min(width, MAX_CONTENT_WIDTH) - PAGE_PADDING * 2,
     BANNER_MAX_WIDTH

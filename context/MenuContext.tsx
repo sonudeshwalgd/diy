@@ -20,6 +20,7 @@ import {
   type MenuResponse,
   type RestaurantInfo,
 } from "../services/api";
+import { MAIN_RESTAURANT_ID } from "../utils/restaurant";
 
 interface MenuContextType {
   restaurants: RestaurantInfo[];
@@ -33,8 +34,6 @@ interface MenuContextType {
 }
 
 const MenuContext = createContext<MenuContextType | undefined>(undefined);
-
-const MAIN_RESTAURANT_ID = "diy-main";
 
 const tagMain = <T extends { restaurantId?: string; restaurant?: string }>(
   item: T
