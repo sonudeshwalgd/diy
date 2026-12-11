@@ -1,6 +1,6 @@
 {
   "name": "diy",
-  "version": "1.13.0",
+  "version": "1.13.2",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",

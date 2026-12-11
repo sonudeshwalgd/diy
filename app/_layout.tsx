@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { Platform } from "react-native";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import {
@@ -27,6 +28,41 @@ import { installAppErrorHandlers } from "../services/appErrorStore";
 
 SplashScreen.preventAutoHideAsync();
 
+const UTM_OPENED_AT_KEY = "utm_source_opened_at";
+const UTM_MAX_AGE_MS = 60 * 60 * 1000;
+
+function getUtmSource(url: URL): string | null {
+  const utm = url.searchParams.get("utm_source");
+  return utm && utm.trim() ? utm : null;
+}
+
+function handleUtmExpiryRedirect() {
+  if (Platform.OS !== "web" || typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  const utm = getUtmSource(url);
+  const now = Date.now();
+
+  if (utm) {
+    const stored = window.localStorage.getItem(UTM_OPENED_AT_KEY);
+    const openedAt = stored ? Number(stored) : NaN;
+    if (!stored || !Number.isFinite(openedAt)) {
+      window.localStorage.setItem(UTM_OPENED_AT_KEY, String(now));
+      return;
+    }
+    if (now - openedAt > UTM_MAX_AGE_MS) {
+      window.localStorage.removeItem(UTM_OPENED_AT_KEY);
+      const clean = `${url.origin}/`;
+      if (clean !== window.location.href) {
+        window.location.replace(clean);
+      }
+    }
+    return;
+  }
+
+  // No utm in URL: clear stale marker so a future utm visit is tracked fresh.
+  window.localStorage.removeItem(UTM_OPENED_AT_KEY);
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     PlusJakartaSans_400Regular,
@@ -49,6 +85,18 @@ export default function RootLayout() {
   }, [fontsLoaded]);
 
   useEffect(() => installAppErrorHandlers(), []);
+
+  useEffect(() => {
+    handleUtmExpiryRedirect();
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    const onFocus = () => handleUtmExpiryRedirect();
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, []);
 
   if (!fontsLoaded) {
     return null;
