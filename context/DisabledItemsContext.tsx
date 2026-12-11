@@ -81,6 +81,13 @@ const FALLBACK_RESTAURANTS: RestaurantInfo[] = [
     enabled: true,
     menuSource: "database",
   },
+  {
+    id: "flowers",
+    name: "Flowers",
+    slug: "flowers",
+    enabled: true,
+    menuSource: "database",
+  },
 ];
 
 const normalizeIds = (ids: string[]) =>

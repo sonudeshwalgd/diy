@@ -15,6 +15,7 @@ import {
   type Subcategory,
 } from "../data/products";
 import { getMenuItemImage } from "../data/products_diy_chineese";
+import { getFlowerItemImage } from "../data/products_flowers";
 import {
   getMenu,
   type MenuResponse,
@@ -46,7 +47,7 @@ const tagMain = <T extends { restaurantId?: string; restaurant?: string }>(
 const imageFor = (data: Record<string, unknown>) => {
   const imageRef = data.imageRef;
   return typeof imageRef === "string"
-    ? getMenuItemImage(imageRef)
+    ? getMenuItemImage(imageRef) ?? getFlowerItemImage(imageRef)
     : undefined;
 };
 
