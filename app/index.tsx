@@ -25,6 +25,8 @@ import type {
 import { useMenu } from "../context/MenuContext";
 import CategoryCard from "../components/CategoryCard";
 import ProductCard from "../components/ProductCard";
+import FlowerMenuSection from "../components/FlowerMenuSection";
+import FlowerMenuSheet from "../components/FlowerMenuSheet";
 import SubcategorySheet from "../components/SubcategorySheet";
 import ComboCard from "../components/ComboCard";
 import ComboSheet from "../components/ComboSheet";
@@ -57,7 +59,7 @@ import {
   useResponsiveLayout,
 } from "../utils/responsive";
 import { parseOrderSource } from "../utils/delivery";
-import { filterMainRestaurantOnly } from "../utils/restaurant";
+import { filterMainRestaurantOnly, MAIN_RESTAURANT_ID } from "../utils/restaurant";
 import { resolveCustomerMobile } from "../utils/orderId";
 import {
   endTimedActivity,
@@ -94,7 +96,34 @@ type MenuItem =
       category: Category;
     };
 
+type MenuRow =
+  | { type: "items"; key: string; items: MenuItem[]; startIndex: number }
+  | { type: "flowers"; key: string };
+
+const belongsToMainMenu = (item: MenuItem) =>
+  (item.category.restaurantId ?? MAIN_RESTAURANT_ID) === MAIN_RESTAURANT_ID;
+
+const buildMenuRows = (
+  items: MenuItem[],
+  columns: number,
+  keyPrefix: string,
+  startIndex = 0
+): MenuRow[] => {
+  const rows: MenuRow[] = [];
+  for (let index = 0; index < items.length; index += columns) {
+    rows.push({
+      type: "items",
+      key: `${keyPrefix}:${index}`,
+      items: items.slice(index, index + columns),
+      startIndex: startIndex + index,
+    });
+  }
+  return rows;
+};
+
 const PRODUCT_MENU_CATEGORY_IDS = new Set(["tiramisu"]);
+const FLOWER_RESTAURANT_ID = "flowers";
+const FLOWERS_SHOW_ALL_ENABLED = false;
 
 const buildMenuItems = (categories: Category[]): MenuItem[] =>
   categories.flatMap<MenuItem>((category) =>
@@ -803,6 +832,10 @@ export default function HomeScreen() {
   const [sortVisible, setSortVisible] = useState(false);
   const [popularity, setPopularity] = useState<Record<string, number>>({});
   const [coins, setCoins] = useState<number | null>(null);
+  const [flowersSheetVisible, setFlowersSheetVisible] = useState(false);
+  const [flowerSheetFocusId, setFlowerSheetFocusId] = useState<string | null>(
+    null
+  );
   const params = useLocalSearchParams();
   const t = params.t;
   const tableParam = useMemo(() => {
@@ -827,12 +860,6 @@ export default function HomeScreen() {
   const { itemCount } = useCart();
   const { activeOrders } = useActiveOrders();
   const { categories, combos, deliveryEnabled } = useMenu();
-  const menuItems = useMemo(() => {
-    const availableCategories = insideRestaurant
-      ? filterMainRestaurantOnly(categories)
-      : categories;
-    return buildMenuItems(availableCategories);
-  }, [categories, insideRestaurant]);
   const { isItemDisabled, isItemHidden, isComboHidden } =
     useDisabledItems("");
   const isCategoryHidden = useCallback(
@@ -842,6 +869,35 @@ export default function HomeScreen() {
         category.subcategories.every((sub) => isItemHidden(sub.id))),
     [isItemHidden]
   );
+  const flowerProducts = useMemo(
+    () =>
+      insideRestaurant
+        ? []
+        : categories
+            .filter(
+              (category) =>
+                category.restaurantId === FLOWER_RESTAURANT_ID &&
+                !isCategoryHidden(category)
+            )
+            .flatMap((category) =>
+              category.subcategories
+                .filter((product) => !isItemHidden(product.id))
+                .map((product) => ({ category, product }))
+            ),
+    [categories, insideRestaurant, isCategoryHidden, isItemHidden]
+  );
+  const showFlowerSection = flowerProducts.length > 0;
+  const menuItems = useMemo(() => {
+    const availableCategories = insideRestaurant
+      ? filterMainRestaurantOnly(categories)
+      : categories;
+    const visibleCategories = showFlowerSection
+      ? availableCategories.filter(
+          (category) => category.restaurantId !== FLOWER_RESTAURANT_ID
+        )
+      : availableCategories;
+    return buildMenuItems(visibleCategories);
+  }, [categories, insideRestaurant, showFlowerSection]);
   const { columns } = useResponsiveLayout();
 
   useEffect(() => {
@@ -929,6 +985,28 @@ export default function HomeScreen() {
     popularity,
   ]);
 
+  const menuRows = useMemo<MenuRow[]>(() => {
+    if (!showFlowerSection) {
+      return buildMenuRows(orderedMenuItems, columns, "menu");
+    }
+    const mainItems = orderedMenuItems.filter(belongsToMainMenu);
+    const otherItems = orderedMenuItems.filter(
+      (item) => !belongsToMainMenu(item)
+    );
+    const mainRows = buildMenuRows(mainItems, columns, "main");
+    const otherRows = buildMenuRows(
+      otherItems,
+      columns,
+      "other",
+      mainItems.length
+    );
+    return [
+      ...mainRows,
+      { type: "flowers", key: "flowers-section" },
+      ...otherRows,
+    ];
+  }, [columns, orderedMenuItems, showFlowerSection]);
+
   const visibleCombos = useMemo(() => {
     const availableCombos = insideRestaurant
       ? filterMainRestaurantOnly(combos)
@@ -952,30 +1030,33 @@ export default function HomeScreen() {
   const onViewableItemsChanged = useMemo(
     () => ({ viewableItems }: { viewableItems: ViewToken[] }) => {
       for (const viewable of viewableItems) {
-        const item = viewable.item as MenuItem | undefined;
-        if (!item) continue;
-        if (item.kind === "category") {
-          trackImpression({
-            type: "category_impression",
-            name: item.category.name,
-            categoryId: item.category.id,
-            categoryName: item.category.name,
-            position: viewable.index ?? undefined,
-            dedupeKey: `category_impression:${item.category.id}`,
-          });
-        } else {
-          trackImpression({
-            type: "product_impression",
-            name: item.product.name,
-            categoryId: item.category.id,
-            categoryName: item.category.name,
-            productId: item.product.id,
-            productName: item.product.name,
-            price: item.product.price ?? item.product.variants?.[0]?.price,
-            position: viewable.index ?? undefined,
-            dedupeKey: `product_impression:${item.product.id}`,
-          });
-        }
+        const row = viewable.item as MenuRow | undefined;
+        if (!row || row.type !== "items") continue;
+        row.items.forEach((item, offset) => {
+          const position = row.startIndex + offset;
+          if (item.kind === "category") {
+            trackImpression({
+              type: "category_impression",
+              name: item.category.name,
+              categoryId: item.category.id,
+              categoryName: item.category.name,
+              position,
+              dedupeKey: `category_impression:${item.category.id}`,
+            });
+          } else {
+            trackImpression({
+              type: "product_impression",
+              name: item.product.name,
+              categoryId: item.category.id,
+              categoryName: item.category.name,
+              productId: item.product.id,
+              productName: item.product.name,
+              price: item.product.price ?? item.product.variants?.[0]?.price,
+              position,
+              dedupeKey: `product_impression:${item.product.id}`,
+            });
+          }
+        });
       }
     },
     []
@@ -1066,6 +1147,22 @@ export default function HomeScreen() {
     setComboVisible(false);
     setSelectedCombo(null);
   }, [selectedCombo]);
+
+  const openFlowersSheet = useCallback(() => {
+    if (!FLOWERS_SHOW_ALL_ENABLED) return;
+    setFlowerSheetFocusId(null);
+    setFlowersSheetVisible(true);
+  }, []);
+
+  const openFlowerItem = useCallback((productId: string) => {
+    setFlowerSheetFocusId(productId);
+    setFlowersSheetVisible(true);
+  }, []);
+
+  const closeFlowersSheet = useCallback(() => {
+    setFlowersSheetVisible(false);
+    setFlowerSheetFocusId(null);
+  }, []);
 
   const handleWhatsApp = () => {
     const sourceLine = orderSource.tableNumber
@@ -1161,14 +1258,8 @@ export default function HomeScreen() {
 
       <FlatList
         key={`menu-${columns}`}
-        data={orderedMenuItems}
-        keyExtractor={(item) => item.key}
-        numColumns={columns}
-        columnWrapperStyle={{
-          paddingHorizontal: PAGE_PADDING,
-          gap: GRID_GAP,
-          alignItems: "stretch",
-        }}
+        data={menuRows}
+        keyExtractor={(row) => row.key}
         style={{
           width: "100%",
           maxWidth: MAX_CONTENT_WIDTH,
@@ -1323,20 +1414,42 @@ export default function HomeScreen() {
             <Footer insideRestaurant={insideRestaurant} sourceLabel={sourceLabel} />
           </View>
         }
-        renderItem={({ item, index }) =>
-          item.kind === "category" ? (
-            <CategoryCard
-              category={item.category}
-              index={index}
-              onPress={handleCategoryPress}
+        renderItem={({ item: row }) =>
+          row.type === "flowers" ? (
+            <FlowerMenuSection
+              items={flowerProducts}
+              showAllEnabled={FLOWERS_SHOW_ALL_ENABLED}
+              onShowAll={openFlowersSheet}
+              onSelectItem={(item) => openFlowerItem(item.product.id)}
             />
           ) : (
-            <ProductCard
-              product={item.product}
-              category={item.category}
-              index={index}
-              onPress={handleProductPress}
-            />
+            <View
+              style={{
+                flexDirection: "row",
+                paddingHorizontal: PAGE_PADDING,
+                gap: GRID_GAP,
+                alignItems: "stretch",
+              }}
+            >
+              {row.items.map((item, offset) =>
+                item.kind === "category" ? (
+                  <CategoryCard
+                    key={item.key}
+                    category={item.category}
+                    index={row.startIndex + offset}
+                    onPress={handleCategoryPress}
+                  />
+                ) : (
+                  <ProductCard
+                    key={item.key}
+                    product={item.product}
+                    category={item.category}
+                    index={row.startIndex + offset}
+                    onPress={handleProductPress}
+                  />
+                )
+              )}
+            </View>
           )
         }
         contentContainerStyle={{
@@ -1379,6 +1492,13 @@ export default function HomeScreen() {
         visible={comboVisible}
         combo={selectedCombo}
         onClose={closeComboSheet}
+      />
+
+      <FlowerMenuSheet
+        visible={flowersSheetVisible}
+        items={flowerProducts}
+        focusItemId={flowerSheetFocusId}
+        onClose={closeFlowersSheet}
       />
 
       <CartSheet

@@ -19,6 +19,7 @@ import {
   type RestaurantInfo,
 } from "../services/api";
 import type { Combo } from "../data/products";
+import { DISABLED_ITEMS_SNAPSHOT } from "../data/disabledItemsSnapshot";
 import {
   getComboAvailability as resolveComboAvailability,
   type ComboAvailability,
@@ -93,6 +94,23 @@ const FALLBACK_RESTAURANTS: RestaurantInfo[] = [
 const normalizeIds = (ids: string[]) =>
   [...new Set(ids.map((id) => id.trim()).filter(Boolean))].sort();
 
+const normalizeSnapshotMap = (
+  map: Record<string, string[]>
+): Record<string, string[]> =>
+  Object.fromEntries(
+    Object.entries(map).map(([restaurantId, ids]) => [
+      restaurantId,
+      normalizeIds(ids),
+    ])
+  );
+
+const SNAPSHOT_DISABLED = normalizeSnapshotMap(
+  DISABLED_ITEMS_SNAPSHOT.disabledByRestaurant
+);
+const SNAPSHOT_HIDDEN = normalizeSnapshotMap(
+  DISABLED_ITEMS_SNAPSHOT.hiddenByRestaurant
+);
+
 const sameIds = (a: string[], b: string[]) =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 
@@ -113,15 +131,15 @@ export function DisabledItemsProvider({ children }: { children: ReactNode }) {
   const restaurantsRef = useRef(restaurants);
   const [disabledByRestaurant, setDisabledByRestaurant] = useState<
     Record<string, string[]>
-  >({});
+  >(SNAPSHOT_DISABLED);
   const [hiddenByRestaurant, setHiddenByRestaurant] = useState<
     Record<string, string[]>
-  >({});
-  const disabledRef = useRef<Record<string, string[]>>({});
-  const hiddenRef = useRef<Record<string, string[]>>({});
+  >(SNAPSHOT_HIDDEN);
+  const disabledRef = useRef<Record<string, string[]>>(SNAPSHOT_DISABLED);
+  const hiddenRef = useRef<Record<string, string[]>>(SNAPSHOT_HIDDEN);
   const staffKeysRef = useRef<Record<string, string>>({});
   const saveTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-  const [loading, setLoading] = useState(true);
+  const [hydrated, setHydrated] = useState(false);
   const [statusBy, setStatusBy] = useState<Record<string, SyncStatus>>({});
   const [errorsBy, setErrorsBy] = useState<Record<string, string | null>>({});
   const [lastSyncedBy, setLastSyncedBy] = useState<Record<string, string | null>>({});
@@ -217,7 +235,7 @@ export function DisabledItemsProvider({ children }: { children: ReactNode }) {
           }
         })
       );
-      if (active) setLoading(false);
+      if (active) setHydrated(true);
     })();
     return () => {
       active = false;
@@ -285,9 +303,9 @@ export function DisabledItemsProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (!loading) return;
-    void fetchRemote(restaurantIds).finally(() => setLoading(false));
-  }, [fetchRemote, loading, restaurantIds]);
+    if (!hydrated) return;
+    void fetchRemote(restaurantIds);
+  }, [fetchRemote, hydrated, restaurantIds]);
 
   const flush = useCallback(
     async (restaurantId: string, mode: ItemStateMode) => {
@@ -504,12 +522,7 @@ export function DisabledItemsProvider({ children }: { children: ReactNode }) {
           restaurantId
         ),
       refresh: async (restaurantId) => {
-        setLoading(true);
-        try {
-          await fetchRemote(idsFor(restaurantId));
-        } finally {
-          setLoading(false);
-        }
+        await fetchRemote(idsFor(restaurantId));
       },
       syncNow: async (restaurantId) => {
         const selected = idsFor(restaurantId);

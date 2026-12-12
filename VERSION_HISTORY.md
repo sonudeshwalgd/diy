@@ -9,6 +9,10 @@ Format: `MAJOR.MINOR.PATCH`
 
 The current version lives in `app.json` and is displayed at the bottom of the sidebar.
 
+## 1.13.3
+
+- Added a horizontally auto-scrolling, looping Flowers section on the menu, placed between the main menu items and the other restaurants. Tapping any flower card opens the full Flowers bottom sheet and smooth-scrolls to that item; "Show all" opens the sheet at the top. The sheet lists every flower in a two-per-row grid with large images and add-to-cart controls.
+
 ## 1.13.0
 
 - Added restaurant-scoped staff keys with multiple keys per restaurant and server-side enforcement that a staff key belongs to only one restaurant.
