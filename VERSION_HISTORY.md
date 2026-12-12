@@ -9,6 +9,12 @@ Format: `MAJOR.MINOR.PATCH`
 
 The current version lives in `app.json` and is displayed at the bottom of the sidebar.
 
+## 1.14.0
+
+- Generate a disabled/hidden items snapshot from the backend (`/restaurants`, then each restaurant's disabled and hidden routes) and commit it. At runtime the app seeds availability from the snapshot immediately, then overlays the AsyncStorage cache and live API responses, so items stay disabled even before the network responds or if it fails.
+- Added `npm run sync:disabled`; `npm run build:web` now regenerates the snapshot before exporting, and a failed snapshot fetch keeps the previously committed snapshot instead of failing the build.
+- Added Flowers restaurant staff support (slug `flowers`, staff key configured via `RESTAURANT_FLOWERS_STAFF_KEYS` / `RESTAURANT_FLOWERS_STAFF_KEY`, default `flw02`) with a `npm run setup:flowers` provisioning script in the backend.
+
 ## 1.13.3
 
 - Added a horizontally auto-scrolling, looping Flowers section on the menu, placed between the main menu items and the other restaurants. Tapping any flower card opens the full Flowers bottom sheet and smooth-scrolls to that item; "Show all" opens the sheet at the top. The sheet lists every flower in a two-per-row grid with large images and add-to-cart controls.

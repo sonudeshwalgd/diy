@@ -225,8 +225,7 @@ export default function FlowerMenuSection({
           <FlowerCard
             key={`${item.product.id}-${index}`}
             item={item}
-            // onPress={onSelectItem}
-            onPress={()=>{}}
+            onPress={onSelectItem}
           />
         ))}
       </ScrollView>
