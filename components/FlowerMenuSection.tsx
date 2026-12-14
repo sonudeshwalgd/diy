@@ -34,9 +34,11 @@ const SPEED = 1.2;
 function FlowerCard({
   item,
   onPress,
+  disabled = false,
 }: {
   item: FlowerProduct;
   onPress: (item: FlowerProduct) => void;
+  disabled?: boolean;
 }) {
   const { isItemDisabled } = useDisabledItems("");
   const { category, product } = item;
@@ -48,7 +50,10 @@ function FlowerCard({
   return (
     <Pressable
       onPress={() => onPress(item)}
-      className="bg-white/90 rounded-2xl border border-white/80 active:opacity-90 overflow-hidden"
+      disabled={disabled}
+      className={`bg-white/90 rounded-2xl border border-white/80 overflow-hidden${
+        disabled ? "" : " active:opacity-90"
+      }`}
       style={{
         width: CARD_WIDTH,
         marginRight: CARD_GAP,
@@ -226,6 +231,7 @@ export default function FlowerMenuSection({
             key={`${item.product.id}-${index}`}
             item={item}
             onPress={onSelectItem}
+            disabled={!showAllEnabled}
           />
         ))}
       </ScrollView>

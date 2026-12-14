@@ -10,6 +10,8 @@ import {
 } from "../data/products";
 import { useCart } from "../context/CartContext";
 import { useDisabledItems } from "../context/DisabledItemsContext";
+import { belongsToMainRestaurant } from "../utils/restaurant";
+import HomeDeliveryOnlyTag from "./HomeDeliveryOnlyTag";
 import Sheet from "./Sheet";
 import type { FlowerProduct } from "./FlowerMenuSection";
 
@@ -112,6 +114,10 @@ function FlowerGridCard({
         >
           {category.name}
         </Text>
+
+        {!belongsToMainRestaurant(product) && (
+          <HomeDeliveryOnlyTag className="mt-1" />
+        )}
 
         {variants ? (
           <View className="mt-2">

@@ -8,6 +8,8 @@ import {
 } from "../data/products";
 import { useCart } from "../context/CartContext";
 import { useDisabledItems } from "../context/DisabledItemsContext";
+import { belongsToMainRestaurant } from "../utils/restaurant";
+import HomeDeliveryOnlyTag from "./HomeDeliveryOnlyTag";
 import Sheet from "./Sheet";
 
 interface Props {
@@ -124,6 +126,9 @@ function SubcategorySheetContent({
                     <Text className="text-base font-sans-bold text-gray-900">
                       {sub.name}
                     </Text>
+                    {!belongsToMainRestaurant(sub) && (
+                      <HomeDeliveryOnlyTag className="mt-1" />
+                    )}
                     <Text className="text-xs text-gray-500 mt-0.5">
                       {sub.variantLabel ?? "Choose a size"}
                     </Text>
@@ -219,6 +224,9 @@ function SubcategorySheetContent({
                 >
                   {sub.name}
                 </Text>
+                {!belongsToMainRestaurant(sub) && (
+                  <HomeDeliveryOnlyTag className="mt-1" />
+                )}
                 {outOfStock && (
                   <Text className="text-[10px] font-sans-bold text-red-500 mt-0.5">
                     OUT OF STOCK

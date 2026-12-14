@@ -74,6 +74,7 @@ export default function CartSheet({
   const [showMobileInput, setShowMobileInput] = useState(false);
   const [loyaltyError, setLoyaltyError] = useState<string | null>(null);
   const [wantPack, setWantPack] = useState(false);
+  const [homeDelivery, setHomeDelivery] = useState(false);
   const pendingOrderIdRef = useRef<string | null>(null);
   const placingRef = useRef(false);
 
@@ -147,8 +148,11 @@ export default function CartSheet({
 
   useEffect(() => {
     if (!visible) return;
-    void Promise.resolve().then(() => setWantPack(false));
-  }, [visible]);
+    void Promise.resolve().then(() => {
+      setWantPack(false);
+      setHomeDelivery(!insideRestaurant);
+    });
+  }, [visible, insideRestaurant]);
 
   const handleMobileSubmit = async () => {
     const cleaned = mobile.trim();
@@ -165,7 +169,7 @@ export default function CartSheet({
 
   const appliedCoins = Math.min(coinsToUse, maxRedeemable);
   const coinsDiscount = appliedCoins;
-  const deliveryCharge = insideRestaurant ? 0 : getDeliveryCharge(total);
+  const deliveryCharge = homeDelivery ? getDeliveryCharge(total) : 0;
   const finalTotal = Math.max(0, total - coinsDiscount) + deliveryCharge;
   const coinsEarned = Math.floor(finalTotal * (COIN_EARN_RATE / 100));
 
@@ -191,7 +195,7 @@ export default function CartSheet({
     if (coinsDiscount > 0) {
       msg += `🪙 *Coins Used:* ${appliedCoins} (−₹${coinsDiscount})\n`;
     }
-    if (!insideRestaurant) {
+    if (homeDelivery) {
       msg += `🛵 *Delivery:* ${deliveryCharge === 0 ? "Free" : `₹${deliveryCharge}`}\n`;
     }
     msg += `🪙 *Coins Earned:* ${coinsEarned}\n`;
@@ -665,7 +669,7 @@ export default function CartSheet({
                     </View>
                   )}
 
-                  {!insideRestaurant && (
+                  {homeDelivery && (
                     <View className="flex-row justify-between items-center mb-1">
                       <Text className="text-sm text-gray-500">Delivery</Text>
                       <Text
@@ -710,9 +714,9 @@ export default function CartSheet({
                   <View className="flex-row items-center gap-2 mb-4 bg-amber-50 rounded-lg px-3 py-2">
                     <Ionicons name="cash-outline" size={18} color="#D97706" />
                     <Text className="text-sm text-amber-700 font-sans-medium">
-                      {insideRestaurant
-                        ? `Cash on Delivery · No delivery fee${sourceLabel ? ` · ${sourceLabel}` : ""}`
-                        : "Cash on Delivery & ₹0 delivery fee above ₹179 in Graphic Era"}
+                      {homeDelivery
+                        ? "Cash on Delivery & ₹0 delivery fee above ₹179 in Graphic Era"
+                        : `Cash on Delivery · No delivery fee${sourceLabel ? ` · ${sourceLabel}` : ""}`}
                     </Text>
                   </View>
 
@@ -734,6 +738,23 @@ export default function CartSheet({
                       </Text>
                     </Pressable>
                   ) : null}
+
+                  <Pressable
+                    onPress={() => setHomeDelivery((checked) => !checked)}
+                    className="flex-row items-center gap-2 mb-3"
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: homeDelivery }}
+                    accessibilityLabel="Home delivery"
+                  >
+                    <Ionicons
+                      name={homeDelivery ? "checkbox" : "square-outline"}
+                      size={18}
+                      color="#EA580C"
+                    />
+                    <Text className="text-xs text-stone-600 font-sans-medium">
+                      Home Delivery
+                    </Text>
+                  </Pressable>
 
                   <Pressable
                     onPress={handlePlaceOrder}

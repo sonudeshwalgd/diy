@@ -39,6 +39,9 @@ const TABS: { key: TabKey; label: string }[] = [
 function matchesTab(order: RestaurantOrder, tab: TabKey): boolean {
   if (tab === "cancelled") return order.orderStatus === "cancelled";
   if (tab === "delivered") return order.orderStatus === "delivered";
+  if (order.orderStatus === "cancelled" || order.orderStatus === "delivered") {
+    return false;
+  }
   const prep = order.restaurantStatus ?? "accepted";
   if (tab === "ready") return prep === "ready";
   return prep === "accepted" || prep === "preparing";
@@ -140,6 +143,10 @@ export default function RestaurantOrdersScreen() {
     setUpdatingId(order._id);
     setLoadError(null);
     try {
+      const wasCancelled = order.orderStatus === "cancelled";
+      if (wasCancelled) {
+        await updateOrderStatus(order.orderId ?? order._id, staffKey, "accepted");
+      }
       const result = await updateRestaurantOrderStatus(
         restaurantSlug,
         order.orderId ?? order._id,
@@ -149,7 +156,11 @@ export default function RestaurantOrdersScreen() {
       setOrders((current) =>
         current.map((entry) =>
           entry._id === order._id
-            ? { ...entry, restaurantStatus: status }
+            ? {
+                ...entry,
+                orderStatus: wasCancelled ? "accepted" : entry.orderStatus,
+                restaurantStatus: status,
+              }
             : entry
         )
       );
@@ -391,7 +402,7 @@ export default function RestaurantOrdersScreen() {
                     </View>
                   ))}
                 </View>
-                {!isCancelled && !isDelivered ? (
+                {!isDelivered ? (
                   <View className="flex-row gap-2 mt-3 flex-wrap">
                     {ACTIONS.map((action) => {
                       const isCurrent = restaurantStatus === action.status;
@@ -412,15 +423,21 @@ export default function RestaurantOrdersScreen() {
                         </Pressable>
                       );
                     })}
-                    <Pressable
-                      onPress={() => void handleCancel(order)}
-                      disabled={updatingId === order._id}
-                      className={`rounded-full border px-3 py-1.5 bg-red-50 border-red-100 ${
-                        updatingId === order._id ? "opacity-40" : "active:opacity-80"
-                      }`}
-                    >
-                      <Text className="text-[11px] font-sans-bold text-red-600">Cancel</Text>
-                    </Pressable>
+                    {!isCancelled ? (
+                      <Pressable
+                        onPress={() => void handleCancel(order)}
+                        disabled={updatingId === order._id}
+                        className={`rounded-full border px-3 py-1.5 bg-red-50 border-red-100 ${
+                          updatingId === order._id ? "opacity-40" : "active:opacity-80"
+                        }`}
+                      >
+                        <Text className="text-[11px] font-sans-bold text-red-600">Cancel</Text>
+                      </Pressable>
+                    ) : (
+                      <Text className="text-[10px] text-stone-400 font-sans-medium self-center">
+                        Pick a status to reopen
+                      </Text>
+                    )}
                   </View>
                 ) : null}
               </View>

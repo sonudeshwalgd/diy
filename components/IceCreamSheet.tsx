@@ -8,6 +8,8 @@ import {
 } from "../data/products";
 import { useCart } from "../context/CartContext";
 import { useDisabledItems } from "../context/DisabledItemsContext";
+import { belongsToMainRestaurant } from "../utils/restaurant";
+import HomeDeliveryOnlyTag from "./HomeDeliveryOnlyTag";
 import Sheet from "./Sheet";
 
 const FLAVOURS = [
@@ -145,6 +147,9 @@ export default function IceCreamSheet({ visible, category, onClose }: Props) {
                   <Text className="text-base font-sans-bold text-gray-900">
                     {sub.name}
                   </Text>
+                  {!belongsToMainRestaurant(sub) && (
+                    <HomeDeliveryOnlyTag className="mt-1" />
+                  )}
                   <Text className="text-sm text-orange-600 font-sans-extrabold mt-0.5">
                     ₹{price}
                   </Text>

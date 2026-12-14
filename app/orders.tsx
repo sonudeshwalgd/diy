@@ -100,6 +100,43 @@ function statusStyle(status: string): string {
   return "bg-red-50 text-red-600";
 }
 
+type PrepStatus = "accepted" | "preparing" | "ready";
+
+function normalizeRestaurantId(value?: string): string {
+  const raw = value?.trim() ?? "";
+  if (!raw) return "diy-main";
+  if (raw === "diy_chineese") return "diy-chinese";
+  return raw;
+}
+
+function restaurantPrepStatus(
+  order: AdminOrder,
+  restaurantId?: string
+): PrepStatus | undefined {
+  const target = normalizeRestaurantId(restaurantId);
+  return order.restaurantStatuses?.find(
+    (entry) => normalizeRestaurantId(entry.restaurantId) === target
+  )?.status;
+}
+
+function PrepStatusBadge({ status }: { status?: PrepStatus }) {
+  if (!status || status === "accepted") return null;
+  const ready = status === "ready";
+  return (
+    <View
+      className={`rounded-full px-2 py-0.5 ${ready ? "bg-emerald-50" : "bg-amber-50"}`}
+    >
+      <Text
+        className={`text-[9px] font-sans-bold ${
+          ready ? "text-emerald-700" : "text-amber-700"
+        }`}
+      >
+        {ready ? "Prepared" : "Preparing"}
+      </Text>
+    </View>
+  );
+}
+
 interface OrderStats {
   total: number;
   placed: number;
@@ -683,9 +720,11 @@ function AnalyticsSheet({
 function ItemRow({
   item,
   restaurantLabel,
+  prepStatus,
 }: {
   item: BackendOrderItem;
   restaurantLabel: (id?: string) => string;
+  prepStatus?: PrepStatus;
 }) {
   return (
     <View className="flex-row items-start justify-between py-2 border-b border-stone-100">
@@ -700,6 +739,7 @@ function ItemRow({
               {restaurantLabel(item.restaurantId ?? item.restaurant)}
             </Text>
           </View>
+          <PrepStatusBadge status={prepStatus} />
         </View>
       </View>
       <Text className="text-xs text-stone-900 font-sans-extrabold">
@@ -802,6 +842,10 @@ function OrderDetailSheet({
               key={`${item.name}-${index}`}
               item={item}
               restaurantLabel={restaurantLabel}
+              prepStatus={restaurantPrepStatus(
+                order,
+                item.restaurantId ?? item.restaurant
+              )}
             />
           ))}
         </View>
@@ -1433,6 +1477,10 @@ export default function OrdersScreen() {
                           ]
                         : [];
                       const itemRestaurant = restaurantLabel(item.restaurantId ?? item.restaurant);
+                      const itemPrepStatus = restaurantPrepStatus(
+                        order,
+                        item.restaurantId ?? item.restaurant
+                      );
 
                       return (
                         <View
@@ -1444,10 +1492,13 @@ export default function OrdersScreen() {
                               <Text className="text-xs text-stone-800 font-sans-semibold">
                                 {item.name} × {item.quantity}
                               </Text>
-                              <View className="self-start mt-1 bg-stone-100 rounded-full px-2 py-0.5">
-                                <Text className="text-[9px] font-sans-bold text-stone-600">
-                                  {itemRestaurant}
-                                </Text>
+                              <View className="flex-row items-center gap-1 mt-1 flex-wrap">
+                                <View className="bg-stone-100 rounded-full px-2 py-0.5">
+                                  <Text className="text-[9px] font-sans-bold text-stone-600">
+                                    {itemRestaurant}
+                                  </Text>
+                                </View>
+                                <PrepStatusBadge status={itemPrepStatus} />
                               </View>
                             </View>
                             <Text className="text-xs text-stone-800 font-sans-semibold">

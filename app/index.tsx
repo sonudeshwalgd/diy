@@ -1330,7 +1330,7 @@ export default function HomeScreen() {
               />
             </Animated.View>
 
-            {deliveryEnabled || insideRestaurant ? (
+            {true || insideRestaurant ? (
               <CODStrip insideRestaurant={insideRestaurant} sourceLabel={sourceLabel} />
             ) : (
               <CollectFromCounterStrip />

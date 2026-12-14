@@ -9,6 +9,8 @@ import {
 import { useCart } from "../context/CartContext";
 import { useDisabledItems } from "../context/DisabledItemsContext";
 import { useResponsiveLayout } from "../utils/responsive";
+import { belongsToMainRestaurant } from "../utils/restaurant";
+import HomeDeliveryOnlyTag from "./HomeDeliveryOnlyTag";
 
 interface Props {
   product: Subcategory;
@@ -89,6 +91,10 @@ export default function ProductCard({
           >
             {subtitle}
           </Text>
+
+          {!belongsToMainRestaurant(product) && (
+            <HomeDeliveryOnlyTag className="mt-1.5" />
+          )}
 
           <View className="flex-row items-end justify-between mt-auto pt-2">
             <View className="flex-row items-center gap-1">
